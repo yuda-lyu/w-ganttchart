@@ -1,16 +1,16 @@
 {
   "name": "w-ganttchart",
-  "version": "1.0.37",
+  "version": "1.0.38",
   "main": "dist/w-ganttchart.umd.js",
   "dependencies": {
     "w-playwright": "^1.0.7",
-    "wsemi": "^1.9.84"
+    "wsemi": "^1.9.85"
   },
   "devDependencies": {
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "w-package-tools": "^1.1.32",
-    "w-package-tools-e2e": "^1.0.61"
+    "w-package-tools-e2e": "^1.0.62"
   },
   "scripts": {
     "test": "mocha --no-parallel \"test/*.test.mjs\" --timeout 180000",
