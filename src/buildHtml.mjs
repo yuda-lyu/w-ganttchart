@@ -3,6 +3,8 @@
 //     axisStart/axisEnd: 時間軸起迄('YYYY-MM-DD'); rows 一列一橫條, 依序由上而下
 //     id: 唯一鍵; label: 左側列標籤; start/end: 橫條起迄('YYYY-MM-DD'); cls: 色票鍵(navy/azure/sky, 未給或查無視為 azure)
 //   時間軸細格一季一格, 主軸標籤為西元純年份; 橫條不帶文字, 圖內不畫圖名
+//   日期為日曆日, 頁面一律以 UTC 解讀(時間軸刻度、橫條起迄、年月標籤), 使輸出不隨主機時區改變:
+//   以本地時間解讀時, 本地午夜或整日不存在之時區會使位置與標籤偏離日曆日; vis-timeline 對字串係以本地時間解析, 故起迄一律傳 Date
 
 const WIDTH = 1200 // 圖寬 px
 const STEP_MONTHS = 3 // 時間軸細格月數
@@ -62,7 +64,8 @@ ${clsCss}
 <script>
   const inp = ${JSON.stringify(data).replace(/</g, '\\u003c')}
   const groups = new vis.DataSet(inp.rows.map((r, i) => ({ id: r.id, content: r.label, order: i })))
-  const items = new vis.DataSet(inp.rows.map((r, i) => ({ id: 'r' + i, content: '', start: r.start, end: r.end, group: r.id, type: 'range', className: 'bar-' + r.cls })))
+  // 日期一律以 UTC 解讀: new Date('YYYY-MM-DD') 即 UTC 午夜, options.moment 使時間軸刻度亦以 UTC 計
+  const items = new vis.DataSet(inp.rows.map((r, i) => ({ id: 'r' + i, content: '', start: new Date(r.start), end: new Date(r.end), group: r.id, type: 'range', className: 'bar-' + r.cls })))
   const options = {
     width: '${WIDTH}px',
     stack: false,
@@ -73,14 +76,15 @@ ${clsCss}
     showCurrentTime: false, //靜態規劃圖, 不畫今日線(且會隨產製日變動造成檔案差異)
     margin: { item: 8, axis: 6 },
     groupOrder: 'order',
-    start: inp.axisStart,
-    end: inp.axisEnd,
-    min: inp.axisStart,
-    max: inp.axisEnd,
+    moment: (d) => vis.moment(d).utc(),
+    start: new Date(inp.axisStart),
+    end: new Date(inp.axisEnd),
+    min: new Date(inp.axisStart),
+    max: new Date(inp.axisEnd),
     timeAxis: { scale: 'month', step: ${STEP_MONTHS} },
     format: {
-      majorLabels: (d) => String(new Date(d).getFullYear()),
-      minorLabels: (d) => (new Date(d).getMonth() + 1) + '月',
+      majorLabels: (d) => String(new Date(d).getUTCFullYear()),
+      minorLabels: (d) => (new Date(d).getUTCMonth() + 1) + '月',
     },
   }
   new vis.Timeline(document.getElementById('gantt'), items, groups, options)

@@ -16,9 +16,10 @@ const UPDATE = process.env.UPDATE_BASELINE === '1' // 僅產製標準圖時設�
 const isPng = (buf) => Buffer.isBuffer(buf) && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47
 
 // assertBaseline: 與 test/pics/<name>.png 比對; 不符時三聯組證據落 ./testPending/(不覆蓋、不自動刪)
-function assertBaseline(buf, name) {
+// opt.compareOnly: 產製標準圖模式下仍只比對(供以同一張標準圖驗其他條件之案, 不得覆寫標準圖)
+function assertBaseline(buf, name, opt) {
     let fp = path.resolve(DIR_PICS, `${name}.png`)
-    if (UPDATE) {
+    if (UPDATE && !(opt && opt.compareOnly)) {
         fs.mkdirSync(DIR_PICS, { recursive: true })
         fs.writeFileSync(fp, buf)
         return
@@ -49,13 +50,13 @@ function assertBaseline(buf, name) {
 // CDN 本地路由不由替身處理: useCdnLocal 掛之 w-playwright 啟動後鉤子套在替身回傳之瀏覽器上, 其 newPage 於本處包裝之外再包一層本地路由;
 // hook 註冊之 page.route 為頁面層, 先於 context 層之本地路由執行, 故障模擬照常生效
 // 限制: hook 須以頁面層路由(page.route)模擬故障; 若改用 context 層路由(page.context().route), 因 context 層以後註冊者先執行, 而本地路由於 hook 之後才掛, 故障模擬會被本地路由吞掉
-async function withPageHook(hook, fn) {
+async function withPageHook(hook, fn, pageOpts) {
     let restore = wpw.setBrowserTypeForTest({
         launch: async (o, next) => {
             let browser = await next()
             let newPage = browser.newPage.bind(browser)
-            browser.newPage = async (...a) => {
-                let page = await newPage(...a)
+            browser.newPage = async (po) => {
+                let page = await newPage({ ...po, ...pageOpts }) //pageOpts: 併入被測函式給 newPage 之選項(如 timezoneId)
                 await hook(page)
                 return page
             }

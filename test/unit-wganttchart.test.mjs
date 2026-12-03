@@ -127,6 +127,111 @@ describe('WGanttchart 甘特圖', function() {
         })
     })
 
+    // 規格: 日期為日曆日, 時間軸與橫條之位置、寬度及年月標籤不隨瀏覽器(主機)時區改變(R-GANTT-LAYOUT-01 規則 7)
+    // 時區以分頁之 timezoneId 指定; premise 於頁內求值, 同時證明時區確已生效, 以及錯例之前提(本地午夜或整日不存在)確實成立
+    // 預期之標籤與位置由日期推得(majors、minors 列出應有標籤之日期, 文字取其年或月; 位置與寬度和日期成比例), 並另比對各時區之量測值與 UTC 相同
+    it('時間軸與橫條之標籤、位置、寬度不隨瀏覽器時區改變', async function() {
+        let zones = {
+            'UTC': ['new Date(2026, 0, 1).getTimezoneOffset()', 0],
+            'Asia/Taipei': ['new Date(2026, 0, 1).getTimezoneOffset()', -480],
+            'America/New_York': ['new Date(2026, 0, 1).getTimezoneOffset()', 300], //有日光節約
+            'Pacific/Pago_Pago': ['new Date(2026, 0, 1).getTimezoneOffset()', 660],
+            'Pacific/Kiritimati': ['new Date(1994, 11, 31).getDate()', 1], //1994-12-31 整日不存在
+            'America/Asuncion': ['new Date(2017, 9, 1).getHours()', 1], //2017-10-01 本地午夜不存在
+            'Pacific/Apia': ['new Date(2011, 11, 30).getDate()', 31], //2011-12-30 整日不存在
+        }
+        let one = (start, end) => [{ id: 'x', label: '單列', start, end }]
+        let cases = [
+            {
+                data: inp,
+                majors: ['2026-01-01', '2027-01-01'],
+                minors: ['2026-01-01', '2026-04-01', '2026-07-01', '2026-10-01', '2027-01-01', '2027-04-01', '2027-07-01'],
+            },
+            {
+                data: { axisStart: '1994-12-31', axisEnd: '1995-01-03', rows: one('1994-12-31', '1995-01-02') },
+                majors: ['1994-12-31', '1995-01-01'],
+                minors: ['1995-01-01'],
+            },
+            {
+                data: { axisStart: '2017-10-01', axisEnd: '2017-10-03', rows: one('2017-10-02', '2017-10-03') },
+                majors: ['2017-10-01'],
+                minors: ['2017-10-01'],
+            },
+            {
+                data: { axisStart: '2011-12-28', axisEnd: '2012-01-02', rows: one('2011-12-30', '2011-12-31') },
+                majors: ['2011-12-28', '2012-01-01'],
+                minors: ['2012-01-01'],
+            },
+        ]
+        let base = {} //UTC 之量測值, 依案序
+        let browser = await wpw.launchChromium()
+        try {
+            for (let [timezoneId, [premise, expected]] of Object.entries(zones)) {
+                for (let [k, { data, majors, minors }] of cases.entries()) {
+                    let page = await browser.newPage({ viewport: { width: 1400, height: 900 }, timezoneId })
+                    await page.setContent(buildHtml(data), { waitUntil: 'networkidle' })
+                    await page.locator('#gantt .vis-item').first().waitFor({ timeout: 15000 })
+                    let got = await page.evaluate(premise)
+                    let r = await page.evaluate(() => {
+                        let c = document.querySelector('.vis-panel.vis-center').getBoundingClientRect()
+                        let labels = (sel) => [...document.querySelectorAll(sel)]
+                            .map((el) => ({ t: el.textContent.trim(), x: el.getBoundingClientRect().left - c.left }))
+                            .filter((v) => v.t && v.x > -4) //短軸時引擎另在軸左界外放一格, 不可見
+                            .sort((a, b) => a.x - b.x)
+                        return {
+                            width: c.width,
+                            major: labels('.vis-time-axis .vis-text.vis-major:not(.vis-measure)'),
+                            minor: labels('.vis-time-axis .vis-text.vis-minor:not(.vis-measure)'),
+                            bars: [...document.querySelectorAll('.vis-item.vis-range')]
+                                .map((el) => el.getBoundingClientRect())
+                                .sort((a, b) => a.top - b.top) //列序由上而下, 同 rows 之序
+                                .map((v) => ({ x: v.left - c.left, w: v.width })),
+                        }
+                    })
+                    await page.close()
+                    let name = `${timezoneId} ${data.axisStart}～${data.axisEnd}`
+                    let t0 = Date.parse(data.axisStart)
+                    let t1 = Date.parse(data.axisEnd)
+                    let xOf = (d) => r.width * (Date.parse(d) - t0) / (t1 - t0)
+                    let near = (v, x, what) => assert.ok(Math.abs(v - x) < 2, `${name} ${what} 為 ${v}, 預期 ${x}`)
+                    assert.strictEqual(got, expected, `${timezoneId} 時區或錯例前提未生效`)
+                    assert.deepStrictEqual(r.major.map((v) => v.t), majors.map((d) => d.slice(0, 4)), `${name} 主軸文字`)
+                    assert.deepStrictEqual(r.minor.map((v) => v.t), minors.map((d) => `${Number(d.slice(5, 7))}月`), `${name} 細格文字`)
+                    r.major.forEach((v, i) => near(v.x, xOf(majors[i]), `${majors[i]} 主軸標籤位置`))
+                    r.minor.forEach((v, i) => near(v.x, xOf(minors[i]), `${minors[i]} 細格標籤位置`))
+                    assert.strictEqual(r.bars.length, data.rows.length, `${name} 橫條數`)
+                    r.bars.forEach((v, i) => {
+                        let row = data.rows[i]
+                        near(v.x, xOf(row.start), `第 ${i} 列橫條位置`)
+                        near(v.w, xOf(row.end) - xOf(row.start), `第 ${i} 列橫條寬度`)
+                    })
+                    if (timezoneId === 'UTC') {
+                        base[k] = r
+                    }
+                    else {
+                        assert.deepStrictEqual(r, base[k], `${name} 之量測值與 UTC 不同`)
+                    }
+                }
+            }
+        }
+        finally {
+            await browser.close()
+        }
+    })
+
+    // 規格: 同上(日期不隨主機時區改變); 經正式入口 WGanttchart(inp), 以測試接縫使其分頁帶指定時區, 各時區產出之圖皆與標準圖一致
+    // 只比對、不產製標準圖(compareOnly)
+    it('各時區經 WGanttchart 所得之圖皆與標準圖一致', async function() {
+        let zones = ['Asia/Taipei', 'UTC', 'America/New_York', 'Europe/London', 'Pacific/Kiritimati', 'America/Asuncion', 'Pacific/Apia', 'Pacific/Pago_Pago']
+        for (let timezoneId of zones) {
+            let seen = []
+            let hook = async (page) => seen.push(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone))
+            let buf = await withPageHook(hook, () => WGanttchart(inp), { timezoneId })
+            assert.deepStrictEqual(seen, [timezoneId], '分頁之時區未生效')
+            assertBaseline(buf, 'gantt', { compareOnly: true })
+        }
+    })
+
     // 規格: label 為純文字, 不成為 HTML; 任何欄位內容皆不得中斷頁面腳本
     it('列標籤逃逸與腳本不中斷', async function() {
         let label = 'A<b>x</b>&</script><script>window.__x=1</script>'

@@ -29,8 +29,16 @@
   4. 色票 `PALETTE` 僅 `navy`、`azure`、`sky` 三階藍;`cls` 未給或查無(含原型鏈名稱如 `constructor`、非字串)一律 azure(以 `hasOwnProperty` 判定).
   5. **已刻意不提供,不得補回**: 橫條 `content`、`parts`(分段);`opt.width`、`opt.stepMonths`、`opt.rocYear`;色票 gray、green、teal、orange、blue、purple、red 與其文字色;對外匯出 `buildHtml`(`buildHtml.mjs` 為內部模組,僅供測試匯入).
   6. 標準圖 `test/pics/gantt.png` 只因有效內容改變而重產,且須取得授權;不得為遷就現況而重產.
-- 盤點指令: Grep `src/` 搜 `WIDTH|STEP_MONTHS|showCurrentTime|deviceScaleFactor|margin:` 確認常數只有 `buildHtml.mjs`、`WGanttchart.mjs` 各一處;改版面後以標準圖比對(`npm test`)驗證位元級等價於改前之畫面.
-- 測試: `test/unit-wganttchart.test.mjs`(「列標籤與橫條依序由上而下」「橫條水平位置與長度依日期成比例」「橫條配色」「時間軸標籤、無今日線、橫條無文字」「cls 為原型鏈上之名稱時視為 azure」「起迄同日之橫條可繪出」「產出成品與標準圖」).
+  7. **日期為日曆日,頁面一律以 UTC 解讀,不隨瀏覽器(主機)時區改變**(2026-12-04 使用端裁示): 時間軸刻度、橫條起迄之位置與寬度、年月標籤,任何時區皆相同.三處須同時成立: ①`options.moment: (d) => vis.moment(d).utc()`(時間軸刻度以 UTC 計);②`options` 之 `start`、`end`、`min`、`max` 與每一橫條之 `start`、`end` 一律傳 `new Date('YYYY-MM-DD')`(依 ECMAScript,date-only 字串即 UTC 午夜),**不得直接傳字串**——vis-timeline 對字串以本地時間之 `moment(字串)` 解析,不經 `options.moment`;③標籤函數取 UTC 年月(`getUTCFullYear`、`getUTCMonth`).任一處只改一半即在某些時區偏移.
+  8. **頁面腳本內之日期處理不改用 wsemi**(2026-12-04 核實;共用裁示「日期處理優先用 wsemi 之日期函數」之不適用站點): 它們是 HTML 樣板內之瀏覽器端原文,頁面不載自有套件(R-GANTT-CDN-01 規則 1),wsemi(1.9.97)亦無接收 Date／moment 取年、月之函數,所做之事是型別轉換與格式化而非曆法運算;Node 端之日期檢測已用 wsemi `isday`.
+- 盤點指令: Grep `src/` 搜 `WIDTH|STEP_MONTHS|showCurrentTime|deviceScaleFactor|margin:` 確認常數只有 `buildHtml.mjs`、`WGanttchart.mjs` 各一處;改版面後以標準圖比對(`npm test`)驗證位元級等價於改前之畫面.Grep `src/buildHtml.mjs` 搜 `new Date\(` 應有 9 處出現: 程式碼 8 處(橫條起迄 2、`start`／`end`／`min`／`max` 4、標籤函數 2)、註解 1 處;搜 `getFullYear\(|getMonth\(|(start|end|min|max): inp\.|r\.end, group` 應為 0(Node 端整理資料之 `rows` 對映保留字串,不在此樣式內).
+- 已知限制(皆為既有行為,2026-12-04 實測):
+  - ① 年份小於 100 之主軸標籤不補零(如 `50`).
+  - ② 時間軸超過約 250 年時,引擎之格線上限(1000 條)使年月標籤只畫出前段;橫條位置仍依完整時間軸.
+- 測試: `test/unit-wganttchart.test.mjs`(「列標籤與橫條依序由上而下」「橫條水平位置與長度依日期成比例」「橫條配色」「時間軸標籤、無今日線、橫條無文字」「時間軸與橫條之標籤、位置、寬度不隨瀏覽器時區改變」「各時區經 WGanttchart 所得之圖皆與標準圖一致」「cls 為原型鏈上之名稱時視為 azure」「起迄同日之橫條可繪出」「產出成品與標準圖」).
+  - 時區案(規則 7): 7 時區(UTC、Taipei、New_York、Pago_Pago、Kiritimati、Asuncion、Apia)× 4 組資料(長軸、1994-12-31 起、2017-10-01 起、2011-12-28 起;後三者為本地午夜或整日不存在之錯例);頁內 premise 斷言時區生效且錯例前提成立;標籤文字與位置、橫條位置與寬度對日期推得之預期值,另斷言量測值與 UTC **完全相同**(半套改法中有數種只造成次像素差,僅此斷言抓得到).
+  - 標準圖案: 8 時區經 `WGanttchart(inp)`(`withPageHook` 之第三參數給分頁 `timezoneId`),`assertBaseline(…, { compareOnly: true })` 不產圖.
+  - 變異(2026-12-04,鏡像根;M0 全綠): 拿掉 `moment`、年或月標籤改回本地、`start`／`end`／`min`／`max` 各單獨改回字串、只有 `start` 用 `Date`、`start`＋`end` 或 `min`＋`max` 改回字串、橫條起或迄或兩者改回字串、軸全改回字串而橫條仍用 `Date`,共 14 種皆被抓到.修前紅: 三個錯例時區各於自己之案失敗,標準圖案於 New_York 失敗(135 像素).
 
 ## R-GANTT-ESC-01 數據嵌入頁面之逃逸:label 為純文字,任何欄位不得中斷頁面腳本
 

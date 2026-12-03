@@ -59,6 +59,8 @@ function check(inp) {
 /**
  * 產製甘特圖 PNG(以 vis-timeline 繪製,需網路載 CDN)
  *
+ * 日期為日曆日(不含時間與時區):時間軸、橫條之位置與年月標籤不隨執行主機之時區改變
+ *
  * 瀏覽器經 w-playwright 啟動(Playwright 受管之 headless shell,不使用 Google Chrome 或 Edge),啟動命令列一律含 w-playwright 之登入守門參數(`--disable-features=…,AutofillAiWalletPrivatePasses`);
  * 受管之 headless shell 須事先安裝:`import wpw from 'w-playwright'` 後 `await wpw.ensureChromium()`(不要用 `npx playwright install`);
  * 未安裝即 reject(code 為 E_BROWSER_MISSING),其他啟動失敗亦 reject(code 為 w-playwright 之 E_ 開頭固定詞彙)

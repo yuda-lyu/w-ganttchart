@@ -56,3 +56,4 @@ fs.writeFileSync('gantt.png', await WGanttchart(inp))
 - 輸入不合即 reject(訊息只帶參數名與索引,不回顯輸入值):日期須為真實存在之 `YYYY-MM-DD`、`axisEnd` 須晚於 `axisStart`、橫條 `end` 不可早於 `start`、`id` 不可重複。`label` 以純文字呈現。
 - 圖內字型固定為微軟正黑體,須於 Windows 或已安裝該字型之環境產製。
 - 時間軸細格一季一格,主軸標籤為西元純年份。橫條色票為 navy、azure、sky,未給或查無視為 azure。
+- 日期(`axisStart`、`axisEnd`、橫條 `start`、`end`)為日曆日,時間軸、橫條之位置與年月標籤不隨執行主機之時區改變(此前以本地時間解讀,在有日光節約、或本地午夜或整日不存在之時區,位置與年標籤可能與日期不符)。

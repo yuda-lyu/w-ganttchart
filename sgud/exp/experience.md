@@ -21,6 +21,15 @@
 12. **斷網驗收之作法**: 一次性預載模組(現為 `test/tools/offlineBlocker.mjs`)包 `wpw.launchChromium`、對 Chromium 加 `--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1`,並使全域 `fetch` 拒外部;以 `NODE_OPTIONS=--import=file:///…` 預載(路徑含中文時以 file: 網址)後跑全套,不必真的斷網、不影響同機他人.修前(HEAD)於此環境 11 案紅、修後 28 案全綠且攔截 0 筆.注意 `W_CDN_OFFLINE=1` 與預載模組缺一不可: 前者證明不下載,後者證明頁面不外連.
 13. **本地副本供應 ＝ 直連 CDN 之產圖**: 以本地副本(`fulfill`,`content-type` 依副檔名)與直連 CDN 各產一次,兩者與 `test/pics/gantt.png` 三者逐位元組相同(sha256 `580ecfdc…`),故接線不動標準圖.
 
+14. **「把日期處理改用函式庫」先看那段碼在哪裡執行**(2026-12-04):盤查列出之 `buildHtml.mjs` 日期處理是 HTML 樣板字串內之頁面腳本,Node 端之函式庫進不去;改寫必然改變輸出 HTML.傳入值之型別要自繪圖庫原始碼與實測確認(`format.majorLabels` 收到的是 moment 物件,不是 Date),取 `rg -o 'key:"getLabelMajor".{0,300}'` 即可,勿整行輸出單行壓縮檔.
+15. **頁面腳本之多時區驗證用分頁之 `timezoneId`**:`browser.newPage({ timezoneId })` 並在頁內斷言 `new Date(2026, 0, 1).getTimezoneOffset()`(Node 子行程之 `env.TZ` 只管 Node 端).一個瀏覽器逐時區開分頁即可.改以 UTC 解讀前,有日光節約之時區與標準圖差 135 像素(橫條與格線位置差 1 小時).標準圖比對度量抓不到「台北主機上改為寫死 +8 偏移」這類改寫,須靠多時區案.
+16. **驗「打包檔之行為未變」不必開瀏覽器**:以 `wpw.setBrowserTypeForTest` 之替身回傳假瀏覽器(`newPage().setContent(html)` 記下 html 後拋錯),分別對舊、新 `dist` 呼叫同一批輸入,比對送給頁面之 HTML 與拒絕訊息;打包檔之 `w-playwright` 須與替身是同一份模組實例(以 `createRequire(打包檔路徑)` 取得).
+17. **以探測腳本截 vis-timeline 之圖,要等橫條「可見」而非「已掛上」**:初次繪製完成前整個時間軸為隱藏,`waitFor({ state: 'attached' })` 後立刻截圖得到全白圖,像素差十幾萬,易誤判為「改動使版面全變」.DOM 量測(位置、文字)不受影響.看到異常大之像素差先把圖打開看.
+18. **時區測試要含「年末起之短軸」**:只有季首起迄之長軸時,標籤函數寫死 +14 偏移、或只把 `start` 改以 UTC 解析都照樣全綠(前者仍落在同月,後者偏差不到 4 px).(外審指出)
+19. **vis-timeline 之字串日期以本地時間解析,`options.moment` 不影響之**(2026-12-04):其 `convert(字串, 'Date')` 走全域之 `moment(字串)`;只設 `options.moment` 為 UTC 只改刻度,橫條與軸起迄仍依本地.要 UTC 須傳 `new Date('YYYY-MM-DD')`.
+20. **「不隨時區」要以「與 UTC 量測值完全相同」斷言**:半套改法(如只有 `min` 仍傳字串)在長軸上只差 0.4 px,日期比例之容差抓不到;同一瀏覽器、相同毫秒值之版面量測是決定性的,`deepStrictEqual` 不會偶發(連跑 8 次).
+21. **多錯例之修前紅要逐一分開**:一案內依序斷言,前面的資料組先紅就看不到後面的錯例;於鏡像根只留「UTC＋該時區」與該時區自己的資料組再各跑一次.
+
 ## 環境與工具
 
 1. `quiet-run` 以 cmd 執行指令,`./node_modules/.bin/jsdoc` 之類路徑形式不可用(報「'.' 不是內部或外部命令」);改 `npx jsdoc -c .jsdoc`、`npx eslint ...`.
