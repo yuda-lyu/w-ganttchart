@@ -1,16 +1,17 @@
 {
   "name": "w-ganttchart",
-  "version": "1.0.51",
+  "version": "1.0.52",
+  "description": "由日期起訖資料產製甘特圖PNG之工具",
   "main": "dist/w-ganttchart.umd.js",
   "dependencies": {
-    "w-playwright": "^1.0.11",
-    "wsemi": "^1.9.106"
+    "w-playwright": "^1.0.12",
+    "wsemi": "^1.9.107"
   },
   "devDependencies": {
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
-    "w-package-tools": "^1.1.36",
-    "w-package-tools-e2e": "^1.0.77"
+    "w-package-tools": "^1.1.37",
+    "w-package-tools-e2e": "^1.0.78"
   },
   "scripts": {
     "test": "mocha --no-parallel \"test/*.test.mjs\" --timeout 180000",
@@ -24,7 +25,12 @@
     "package",
     "tool",
     "gantt",
-    "nodejs"
+    "nodejs",
+    "gantt-chart",
+    "timeline",
+    "PNG",
+    "甘特圖",
+    "時程圖"
   ],
   "author": "yuda-lyu(semisphere)",
   "license": "MIT"

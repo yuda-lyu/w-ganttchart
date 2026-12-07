@@ -8,8 +8,25 @@ A package for gantt chart.
 [![npm download](https://img.shields.io/npm/dm/w-ganttchart.svg)](https://npmjs.org/package/w-ganttchart) 
 [![jsdelivr download](https://img.shields.io/jsdelivr/npm/hm/w-ganttchart.svg)](https://www.jsdelivr.com/package/npm/w-ganttchart)
 
-## Documentation
-To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-ganttchart/w-ganttchart.html).
+## 定位
+由日期起訖資料產製甘特圖PNG之工具
+
+## 何時用 / 不適用
+- 適用:由工作項目之起訖日期產製放入計畫書或報告之甘特圖 PNG
+- 適用:在 Node 端批次產圖,不需畫面
+- 不適用:時間含時分秒者(只支援日曆日)
+- 不適用:要里程碑、相依連線或週／日刻度者(只畫起訖橫條,時間軸固定一季一格)
+- 不適用:流程圖請用 `w-flowchart`,資訊圖請用 `w-infographic`
+- 不適用:無法連外之環境(渲染時繪圖庫由 CDN 載入)
+
+## API 一覽
+<!-- wpt:api:start files=WGanttchart.mjs -->
+
+| 名稱 | 參數 | 說明 |
+| --- | --- | --- |
+| WGanttchart | inp, inp.axisStart, inp.axisEnd, inp.rows | 產製甘特圖 PNG(以 vis-timeline 繪製,需網路載 CDN) |
+
+<!-- wpt:api:end -->
 
 ## Installation
 
@@ -27,6 +44,29 @@ npm i w-ganttchart
 - **不使用系統瀏覽器**:本套件只用受管 headless shell,不啟動 Google Chrome、Microsoft Edge 或完整 Chromium,故不需安裝之。
 - **守門參數與原因**:`w-playwright` 於每次啟動之命令列一律加入 `--disable-features=<Playwright 預設>,AutofillAiWalletPrivatePasses`(恰一串)。原因:Windows 上 Chromium 153 起,每啟動一個新的瀏覽器根行程,即以無效密碼替目前使用者呼叫一次 `LogonUser`(錯誤密碼次數 +1,本機原則 10 分鐘內 10 次即鎖定帳號),停用該功能即不再發生。本套件啟動之 headless shell 本即不觸發,此參數為一致之防護,不提供停用之選項。
 - **不支援之環境變數**:`PWDEBUG`(inspector 模式之值)與 `SELENIUM_REMOTE_URL` 會使上述守門失效,`w-playwright` 一律拒絕(本套件 reject,`code` 為 `E_ENV`)。
+
+## 用法
+取自 `src/WGanttchart.mjs` 之說明範例。
+```alias
+import fs from 'fs'
+import WGanttchart from 'w-ganttchart'
+
+//前置條件: 已以w-playwright之ensureChromium()取得受管無頭瀏覽器; 繪圖庫由CDN載入, 執行時須可連網
+let inp = {
+    axisStart: '2026-01-01',
+    axisEnd: '2027-01-01',
+    rows: [
+        { id: 'a', label: '需求訪談', start: '2026-01-01', end: '2026-04-01', cls: 'navy' },
+        { id: 'b', label: '系統開發', start: '2026-03-01', end: '2026-10-01', cls: 'azure' },
+        { id: 'c', label: '驗收交付', start: '2026-10-01', end: '2027-01-01', cls: 'sky' },
+    ],
+}
+
+let buf = await WGanttchart(inp)
+fs.writeFileSync('./gantt.png', buf)
+console.log(buf.subarray(1, 4).toString())
+// => PNG
+```
 
 ## Example
 
@@ -57,3 +97,6 @@ fs.writeFileSync('gantt.png', await WGanttchart(inp))
 - 圖內字型固定為微軟正黑體,須於 Windows 或已安裝該字型之環境產製。
 - 時間軸細格一季一格,主軸標籤為西元純年份。橫條色票為 navy、azure、sky,未給或查無視為 azure。
 - 日期(`axisStart`、`axisEnd`、橫條 `start`、`end`)為日曆日,時間軸、橫條之位置與年月標籤不隨執行主機之時區改變(此前以本地時間解讀,在有日光節約、或本地午夜或整日不存在之時區,位置與年標籤可能與日期不符)。
+
+## Documentation
+To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-ganttchart/w-ganttchart.html).
