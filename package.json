@@ -1,17 +1,17 @@
 {
   "name": "w-ganttchart",
-  "version": "1.0.65",
+  "version": "1.0.66",
   "description": "由日期起訖資料產製甘特圖PNG之工具",
   "main": "dist/w-ganttchart.umd.js",
   "dependencies": {
     "w-playwright": "^1.0.16",
-    "wsemi": "^1.9.117"
+    "wsemi": "^1.9.118"
   },
   "devDependencies": {
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "w-package-tools": "^1.1.41",
-    "w-package-tools-e2e": "^1.0.91"
+    "w-package-tools-e2e": "^1.0.92"
   },
   "scripts": {
     "test": "mocha --no-parallel \"test/*.test.mjs\" --timeout 180000",
