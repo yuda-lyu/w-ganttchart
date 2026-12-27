@@ -8,7 +8,7 @@ import wpw from 'w-playwright'
 import WGanttchart from '../src/WGanttchart.mjs'
 import buildHtml from '../src/buildHtml.mjs'
 import { isPng, withPageHook } from './tools/lib.mjs'
-import { cdn, useCdnLocal, FP_ROOTS, FP_MANIFEST } from './tools/cdnLocal.mjs'
+import { cdn, useCdnLocal, markCdn, assertAllFromLocal, FP_ROOTS, FP_MANIFEST } from './tools/cdnLocal.mjs'
 
 // 測試用數據: 虛構之一般性內容
 const inp = {
@@ -88,20 +88,19 @@ describe('測試不連外部 CDN(清單與接線)', function() {
         hookSeen = true
     })
 
-    // 規格: 每條啟動路徑開啟之頁面皆由本地副本供應清單內網址(接縫不用替身: 真瀏覽器、真路由), 不連 CDN
+    // 規格: 每條啟動路徑開啟之頁面, 清單內每個網址皆由本地副本供應, 且無清單外之請求(接縫不用替身: 真瀏覽器、真路由), 不連 CDN
+    // 不比供應之次數: 同一網址請求幾次由瀏覽器決定(見 cdnLocal.mjs 之 assertAllFromLocal)
     // 路徑 A: src 之啟動點 WGanttchart(inp)(未另設替身, 由啟動後鉤子掛路由)
     it('啟動路徑 A(src 之 WGanttchart): 繪圖庫由本地副本供應', async function() {
-        let n = Object.keys(readJson(FP_MANIFEST).files).length
-        let s0 = cdn.stats().served.browser
+        let mark = markCdn()
         let buf = await WGanttchart(inp)
         assert.ok(isPng(buf), '非 PNG')
-        assert.strictEqual(cdn.stats().served.browser - s0, n, '清單內每個網址應各由本地副本供應一次')
+        assertAllFromLocal(mark)
     })
 
     // 路徑 B: 測試內直接 wpw.launchChromium()(由啟動後鉤子掛路由; 如 unit-wganttchart.test.mjs 之 withGantt)
     it('啟動路徑 B(直接 wpw.launchChromium): 繪圖庫由本地副本供應', async function() {
-        let n = Object.keys(readJson(FP_MANIFEST).files).length
-        let s0 = cdn.stats().served.browser
+        let mark = markCdn()
         let browser = await wpw.launchChromium()
         try {
             assert.ok(cdn.isRouted(browser), '啟動出口: 啟動後鉤子應已對回傳之瀏覽器掛本地路由')
@@ -113,19 +112,18 @@ describe('測試不連外部 CDN(清單與接線)', function() {
         finally {
             await browser.close()
         }
-        assert.strictEqual(cdn.stats().served.browser - s0, n)
+        assertAllFromLocal(mark)
     })
 
     // 路徑 C: withPageHook 之自設替身(替身內直接 next() 取得瀏覽器, 與鉤子正交, 路由仍由鉤子掛)
     it('啟動路徑 C(withPageHook 之替身): 繪圖庫由本地副本供應', async function() {
-        let n = Object.keys(readJson(FP_MANIFEST).files).length
-        let s0 = cdn.stats().served.browser
+        let mark = markCdn()
         let seen = []
         let buf = await withPageHook((page) => seen.push(page), () => WGanttchart(inp))
         assert.strictEqual(seen.length, 1)
         assert.ok(cdn.isRouted(seen[0]), '啟動出口: 替身回傳之瀏覽器所開之頁面, 其 context 應已由啟動後鉤子掛本地路由') // page 之 context 於本處已關閉但仍可查
         assert.ok(isPng(buf), '非 PNG')
-        assert.strictEqual(cdn.stats().served.browser - s0, n)
+        assertAllFromLocal(mark)
     })
 
     // 規格: 盤點——①每個含瀏覽器測試之檔之每個 describe 皆登記 useCdnLocal()(其 before 掛啟動後鉤子, 否則該 describe 之瀏覽器漏接, 斷網時才紅);
@@ -195,11 +193,10 @@ describe('測試不連外部 CDN(表外請求之處置)', function() {
             let page = await browser.newPage()
             page.on('requestfailed', (r) => failed.push(r.url()))
             await page.setContent(`<script src="${url}"></script>`, { waitUntil: 'networkidle' })
-            assert.deepStrictEqual(failed, [url], '清單外之請求應被中止')
+            assert.deepStrictEqual([...new Set(failed)], [url], '清單外之請求應被中止(同一網址請求幾次由瀏覽器決定, 不比次數)')
             assert.throws(() => cdn.assertNoViolation(mark), (e) => e.code === 'E_CDN_EXTERNAL')
             let vs = cdn.getViolations().slice(mark.n)
-            assert.strictEqual(vs.length, 1)
-            assert.ok(vs[0].url.includes('cdn-unlisted.invalid'), '違規應記下外部網址')
+            assert.deepStrictEqual([...new Set(vs.map((v) => v.url))], [url], '違規應記下該外部網址, 且只有該網址')
             closing = true
             await assert.rejects(() => browser.close(), (e) => e.code === 'E_CDN_EXTERNAL')
         }

@@ -131,6 +131,7 @@ describe('WGanttchart 甘特圖', function() {
     // 時區以分頁之 timezoneId 指定; premise 於頁內求值, 同時證明時區確已生效, 以及錯例之前提(本地午夜或整日不存在)確實成立
     // 預期之標籤與位置由日期推得(majors、minors 列出應有標籤之日期, 文字取其年或月; 位置與寬度和日期成比例), 並另比對各時區之量測值與 UTC 相同
     it('時間軸與橫條之標籤、位置、寬度不隨瀏覽器時區改變', async function() {
+        this.timeout(600000) //7 個時區各開 4 頁, 主機滿載時逾 mocha 指令之 180 秒
         let zones = {
             'UTC': ['new Date(2026, 0, 1).getTimezoneOffset()', 0],
             'Asia/Taipei': ['new Date(2026, 0, 1).getTimezoneOffset()', -480],
@@ -222,6 +223,7 @@ describe('WGanttchart 甘特圖', function() {
     // 規格: 同上(日期不隨主機時區改變); 經正式入口 WGanttchart(inp), 以測試接縫使其分頁帶指定時區, 各時區產出之圖皆與標準圖一致
     // 只比對、不產製標準圖(compareOnly)
     it('各時區經 WGanttchart 所得之圖皆與標準圖一致', async function() {
+        this.timeout(600000) //每個時區各啟動一次瀏覽器, 主機滿載時逾 mocha 指令之 180 秒
         let zones = ['Asia/Taipei', 'UTC', 'America/New_York', 'Europe/London', 'Pacific/Kiritimati', 'America/Asuncion', 'Pacific/Apia', 'Pacific/Pago_Pago']
         for (let timezoneId of zones) {
             let seen = []

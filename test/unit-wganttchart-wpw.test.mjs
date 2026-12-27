@@ -2,7 +2,7 @@ import assert from 'assert'
 import wpw from 'w-playwright'
 import WGanttchart from '../src/WGanttchart.mjs'
 import { isPng } from './tools/lib.mjs'
-import { cdn, useCdnLocal } from './tools/cdnLocal.mjs'
+import { useCdnLocal, markCdn, assertAllFromLocal } from './tools/cdnLocal.mjs'
 
 // 測試用數據: 虛構之一般性內容(同 unit-wganttchart.test.mjs)
 const inp = {
@@ -37,7 +37,7 @@ describe('WGanttchart 啟動經 w-playwright', function() {
                 return next() // 真啟動; 回傳後由 useCdnLocal 之啟動後鉤子掛 CDN 本地路由(不連外部 CDN)
             },
         })
-        let served0 = cdn.stats().served.browser
+        let mark = markCdn()
         let buf
         let err = null
         try {
@@ -60,7 +60,7 @@ describe('WGanttchart 啟動經 w-playwright', function() {
         assert.ok(dis[0].split('=')[1].split(',').includes('AutofillAiWalletPrivatePasses'), `缺守門功能: ${dis[0]}`)
         assert.strictEqual(err, null, `經 next() 真啟動應成功: ${err && err.code}`)
         assert.ok(isPng(buf), '非 PNG')
-        assert.ok(cdn.stats().served.browser > served0, '繪圖庫應由本地副本供應(替身回傳之瀏覽器由啟動後鉤子掛本地路由)')
+        assertAllFromLocal(mark) // 清單內每個網址皆由本地副本供應(替身回傳之瀏覽器由啟動後鉤子掛本地路由)
     })
 
     // 規格: README Notes 與 JSDoc @returns 載明啟動失敗即 reject(帶 code 之 Error, 由 w-playwright 給定); 不以替身以外之途徑啟動

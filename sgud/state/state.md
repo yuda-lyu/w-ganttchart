@@ -11,7 +11,7 @@
 | 輸入檢測(日期、軸序、列序、id 唯一、型別;訊息不回顯值) | 完成 | R-GANTT-API-01 | 同上 |
 | 內容逃逸(label 純文字、嵌入 JSON 之 `<` 逃逸) | 完成 | R-GANTT-ESC-01 | 同上 |
 | 繪圖庫載入失敗之明確 reject(連線失敗、HTTP 錯誤、僅樣式缺失) | 完成 | R-GANTT-CDN-01 | `test/unit-wganttchart-load.test.mjs` |
-| 測試開啟之頁面不連外部 CDN(清單釘 sha256、內容定址快取 `test/_cache/cdn`、清單外之外部請求一律中止並使測試失敗;只改測試端,`src/` 與標準圖不變) | 完成(2026-11-25);2026-11-26 路由接線改為 w-playwright 之啟動後鉤子(`useCdnLocal()` 內 `wpw.onBrowserCreated`,刪 `nextRouted`／基底替身);首次須連網取得 2 個檔,其後離線可跑(`W_CDN_OFFLINE=1`) | R-GANTT-CDN-02 | `test/unit-wganttchart-cdn.test.mjs`、`test/tools/cdnLocal.mjs`、各測試檔之 `useCdnLocal()`;斷網驗收見該規則 |
+| 測試開啟之頁面不連外部 CDN(清單釘 sha256、內容定址快取 `test/_cache/cdn`、清單外之外部請求一律中止並使測試失敗;只改測試端,`src/` 與標準圖不變) | 完成(2026-11-25);2026-11-26 路由接線改為 w-playwright 之啟動後鉤子(`useCdnLocal()` 內 `wpw.onBrowserCreated`,刪 `nextRouted`／基底替身);2026-12-25 供應之斷言改為看有無、不看次數(規則 8),playwright-core 1.65.2 與 1.66.1 皆可用;首次須連網取得 2 個檔,其後離線可跑(`W_CDN_OFFLINE=1`) | R-GANTT-CDN-02 | `test/unit-wganttchart-cdn.test.mjs`、`test/tools/cdnLocal.mjs`、各測試檔之 `useCdnLocal()`;斷網驗收見該規則 |
 | 版面與標準圖(`test/pics/gantt.png`) | 沿用原型,未重產 | R-GANTT-LAYOUT-01 | `test/unit-wganttchart.test.mjs`「產出成品與標準圖」 |
 | 日期處理(日曆日;頁面一律以 UTC 解讀,不隨主機時區改變;Node 端檢測用 wsemi `isday`;頁面腳本刻意不用 wsemi;`src/` 無自寫曆法運算、不直接匯入 dayjs) | 完成(2026-12-04) | R-GANTT-API-01、R-GANTT-LAYOUT-01 規則 7、8 | `test/unit-wganttchart.test.mjs`「時間軸與橫條之標籤、位置、寬度不隨瀏覽器時區改變」「各時區經 WGanttchart 所得之圖皆與標準圖一致」「日期須為真實存在之 YYYY-MM-DD, 列須為物件」 |
 | 標準圖比對度量(`test/tools/lib.mjs` 之 `assertBaseline`) | 完成:pixelmatch 8.0.0(OKLab HyAB),`{ includeAA: false, threshold: 0.1, checkerboard: true }`,容差 `MAX_DIFF = 100` | R-GANTT-TEST-01 | 同上、`test/unit-wganttchart-load.test.mjs`「僅樣式表失敗仍與標準圖一致」 |
@@ -24,9 +24,11 @@
 - 受管 headless shell 不自動安裝(不用 `autoInstall`,不隱含網路下載):未安裝時 reject,`code` 為 `E_BROWSER_MISSING`(取得方式見 README);升版 `w-playwright`（其精確釘之 `playwright-core` 版本改變）時,受管瀏覽器之 revision 隨之改變,須重新 `ensureChromium()`,並以標準圖測試確認 0 張改變.
 - 標準圖僅 1 張(4 列、含一列未給 `cls`);其他色票或長標籤之標準圖未建.
 - 圖內字型為微軟正黑體,Linux 等無該字型環境產出之圖與標準圖不同(測試與標準圖皆於 Windows 產製).
+- 「各時區經 WGanttchart 所得之圖皆與標準圖一致」一案連續啟動 8 個瀏覽器,機器忙時關閉瀏覽器很慢,可能逾 180 秒之時限而紅(斷言本身通過);尚未決定是否另給該案時限.
 
 ## 最近一次驗證
 
+- 2026-12-25 啟動路徑 A、B、C 之供應斷言改為「清單內每個網址皆由本地副本供應,且無清單外之請求」(R-GANTT-CDN-02 規則 8;只改測試端,`src/`、`package.json`、標準圖不變): `unit-wganttchart-cdn.test.mjs` 於現行之 playwright-core 1.65.2 與新版 1.66.1(Chromium 161)皆 9 passing,改前之斷言於 1.66.1 為 3 failing;清單少一個網址、頁面多一個清單外網址、某網址未由本地副本供應,於兩版皆使三案轉紅.另三檔(接線 3、載入失敗 6、主測試 15 案)於 1.66.1 全綠;於 1.65.2 除上列時限之案(以 900 秒時限單跑為通過)外全綠.標準圖 0 改變.1.66.1 以測試複本加解析掛鉤驗證,已安裝者仍為 `w-playwright` 1.0.17(1.65.2).其後啟動路徑 D(`unit-wganttchart-wpw.test.mjs`)改用同一組斷言,表外請求案亦不比次數,兩檔共 12 passing;主測試檔依時區逐一開頁或啟動之兩案各給 600 秒時限.
 - 2026-12-04 日期改以 UTC 解讀(R-GANTT-LAYOUT-01 規則 7;`src/buildHtml.mjs` 之輸出 HTML 移除 7 行、新增 9 行):修前紅 2 案(標準圖案於 New_York 135 像素差;三個錯例時區各於自己之案失敗),修後綠;變異 14 種全抓到;`npm test` 33 passing,本輪 2 案另連跑 8 次皆過;8 時區經 `WGanttchart` 之 PNG 與標準圖逐位元組相同;新 `dist` 送給頁面之 HTML 等於 `src`,`npm pack` 解開安裝後實產 PNG(台北、New_York、Apia)與標準圖相同;`dist` 驗證後還原.標準圖 0 改變.
 - 2026-12-04 日期處理改用 wsemi 之核實(`src/` 未改、無可改站點;R-GANTT-LAYOUT-01 規則 7、8):依賴 `wsemi` 升至 `^1.9.97`(本套件用到之函數及其遞移匯入只有 `_tz.mjs` 純新增 `utcDay`,`isday` 判定在 8 時區各 38 筆與升版前相同);新增多時區標籤測試 1 案(`test/unit-wganttchart.test.mjs`),`npm test` 由 31 增為 32 passing(連跑 5 次);`toolg/gDistRollup.mjs` 實跑,新舊 `dist` 送給頁面之 HTML 與拒絕訊息逐位元組相同;`npm pack` 解開安裝後 `require`／`import` 皆為函數,實產 PNG 與標準圖逐位元組相同;`dist` 屬發布流程重建物,驗證後還原.標準圖 0 改變.
 - 版本: `package.json` 之 `version` 為 1.0.47(版號與發布由使用者之自動化流程處理,agent 不改);依賴 `w-playwright ^1.0.9`(其 `playwright-core` 1.65.1)、`wsemi ^1.9.97`.
