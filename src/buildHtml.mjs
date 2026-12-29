@@ -1,7 +1,8 @@
 // buildHtml: 由正規化甘特數據組出 vis-timeline 網頁; CDN 載入, 需網路
-//   inp: { axisStart, axisEnd, rows: [{ id, label, start, end, cls }] }
+//   inp: { axisStart, axisEnd, rows: [{ label, start, end, cls }] }
 //     axisStart/axisEnd: 時間軸起迄('YYYY-MM-DD'); rows 一列一橫條, 依序由上而下
-//     id: 唯一鍵; label: 左側列標籤; start/end: 橫條起迄('YYYY-MM-DD'); cls: 色票鍵(navy/azure/sky, 未給或查無視為 azure)
+//     label: 左側列標籤; start/end: 橫條起迄('YYYY-MM-DD'); cls: 色票鍵(navy/azure/sky, 未給、非字串或查無視為 azure)
+//   頁面內之列與橫條一律用內部編號(g0、r0 起), 不用呼叫端之 id: vis-timeline 以一般物件索引, id 為 constructor 等名稱時出錯, 為其保留名稱時漏列
 //   時間軸細格一季一格, 主軸標籤為西元純年份; 橫條不帶文字, 圖內不畫圖名
 //   日期為日曆日, 頁面一律以 UTC 解讀(時間軸刻度、橫條起迄、年月標籤), 使輸出不隨主機時區改變:
 //   以本地時間解讀時, 本地午夜或整日不存在之時區會使位置與標籤偏離日曆日; vis-timeline 對字串係以本地時間解析, 故起迄一律傳 Date
@@ -21,8 +22,8 @@ const PALETTE = {
 // esc: HTML 逃逸(vis-timeline 之列標籤以 HTML 呈現)
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-// clsOf: 色票鍵, 未給或查無視為 azure
-const clsOf = (cls) => (Object.prototype.hasOwnProperty.call(PALETTE, cls) ? cls : 'azure')
+// clsOf: 色票鍵, 未給、非字串或查無視為 azure
+const clsOf = (cls) => (typeof cls === 'string' && Object.prototype.hasOwnProperty.call(PALETTE, cls) ? cls : 'azure')
 
 function buildHtml(inp) {
     // 各色票之 CSS
@@ -32,7 +33,7 @@ function buildHtml(inp) {
     let data = {
         axisStart: inp.axisStart,
         axisEnd: inp.axisEnd,
-        rows: inp.rows.map((r) => ({ id: r.id, label: esc(r.label), start: r.start, end: r.end, cls: clsOf(r.cls) })),
+        rows: inp.rows.map((r) => ({ label: esc(r.label), start: r.start, end: r.end, cls: clsOf(r.cls) })),
     }
 
     return `<!doctype html>
@@ -63,9 +64,9 @@ ${clsCss}
 <div class="wrap"><div id="gantt"></div></div>
 <script>
   const inp = ${JSON.stringify(data).replace(/</g, '\\u003c')}
-  const groups = new vis.DataSet(inp.rows.map((r, i) => ({ id: r.id, content: r.label, order: i })))
+  const groups = new vis.DataSet(inp.rows.map((r, i) => ({ id: 'g' + i, content: r.label, order: i })))
   // 日期一律以 UTC 解讀: new Date('YYYY-MM-DD') 即 UTC 午夜, options.moment 使時間軸刻度亦以 UTC 計
-  const items = new vis.DataSet(inp.rows.map((r, i) => ({ id: 'r' + i, content: '', start: new Date(r.start), end: new Date(r.end), group: r.id, type: 'range', className: 'bar-' + r.cls })))
+  const items = new vis.DataSet(inp.rows.map((r, i) => ({ id: 'r' + i, content: '', start: new Date(r.start), end: new Date(r.end), group: 'g' + i, type: 'range', className: 'bar-' + r.cls })))
   const options = {
     width: '${WIDTH}px',
     stack: false,

@@ -40,9 +40,9 @@ describe('WGanttchart 甘特圖', function() {
     // 規格: inp 格式 { axisStart, axisEnd, rows }; 日期為 'YYYY-MM-DD'; rows 每項須有 id, label, start, end
     it('inp 不合格式時拋錯', async function() {
         await assert.rejects(() => WGanttchart(null), /invalid inp/)
-        await assert.rejects(() => WGanttchart({}), /invalid inp/)
+        await assert.rejects(() => WGanttchart({}), /invalid inp\.axisStart/)
         await assert.rejects(() => WGanttchart({ rows: inp.rows }), /invalid inp\.axisStart/)
-        await assert.rejects(() => WGanttchart({ ...inp, axisEnd: '2027/07/01' }), /invalid inp\.axisStart/)
+        await assert.rejects(() => WGanttchart({ ...inp, axisEnd: '2027/07/01' }), /invalid inp\.axisEnd/)
         await assert.rejects(() => WGanttchart({ ...inp, rows: [] }), /invalid inp\.rows/)
         await assert.rejects(() => WGanttchart({ ...inp, rows: [{ id: 'a', label: 'x', start: '2026-01-01' }] }), /invalid inp\.rows/)
         await assert.rejects(() => WGanttchart({ ...inp, rows: [{ id: 'a', label: 'x', start: 'abc', end: '2026-01-01' }] }), /invalid inp\.rows/)
@@ -314,6 +314,32 @@ describe('WGanttchart 甘特圖', function() {
         await withGantt(data, async (page) => {
             let cls = await page.evaluate(() => [...document.querySelectorAll('.vis-item.vis-range')].map((el) => [...el.classList].find((v) => v.startsWith('bar-'))))
             assert.deepStrictEqual(cls, ['bar-azure', 'bar-azure', 'bar-azure', 'bar-azure'])
+        })
+    })
+
+    // 規格: id 為唯一鍵, 任何不重複之非空字串皆可, 且不影響圖面(R-GANTT-LAYOUT-01 規則 9); 含原型鏈上之名稱與繪圖庫之保留名稱
+    it('id 為任何不重複之字串皆繪出全部列, 且圖面不隨 id 改變', async function() {
+        let ids = ['constructor', '__proto__', 'hasOwnProperty', '__ungrouped__', '__background__']
+        let rows = ids.map((id, i) => ({ id, label: `工作${i}`, start: `2026-0${i + 1}-01`, end: `2026-0${i + 3}-01` }))
+        let data = { axisStart: '2026-01-01', axisEnd: '2026-10-01', rows }
+        await withGantt(data, async (page) => {
+            let r = await page.evaluate(() => ({
+                labels: [...document.querySelectorAll('.vis-labelset .vis-label')].map((el) => el.textContent.trim()),
+                bars: document.querySelectorAll('.vis-item.vis-range').length,
+            }))
+            assert.deepStrictEqual(r, { labels: rows.map((v) => v.label), bars: 5 })
+        })
+        let a = await WGanttchart(data)
+        let b = await WGanttchart({ ...data, rows: rows.map((v, i) => ({ ...v, id: `k${i}` })) })
+        assert.ok(a.equals(b), '圖面隨 id 改變')
+    })
+
+    // 規格: README Notes: label 之換行與連續空白以一個空白呈現
+    it('label 之換行與連續空白以一個空白呈現', async function() {
+        let data = { ...inp, rows: [{ ...inp.rows[0], label: '第一行\r\n第二行' }, { ...inp.rows[1], label: 'A\t\tB  C' }] }
+        await withGantt(data, async (page) => {
+            let r = await page.evaluate(() => [...document.querySelectorAll('.vis-labelset .vis-label')].map((el) => el.innerText))
+            assert.deepStrictEqual(r, ['第一行 第二行', 'A B C'])
         })
     })
 

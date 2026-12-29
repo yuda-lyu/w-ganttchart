@@ -39,33 +39,12 @@ function assertAllFromLocal(mark) {
     assert.deepStrictEqual(got, urls, '清單內每個網址皆應由本地副本供應')
 }
 
-// useCdnLocal: 於呼叫處之 describe 內登記掛鉤(鉤子之註冊與還原集中於此, 各測試檔不各自註冊);
-// before 取得清單內檔案(首次需連網下載, 其後離線)後掛 w-playwright 之啟動後鉤子 wpw.onBrowserCreated, 使其後任何經 w-playwright 啟動之瀏覽器
+// useCdnLocal: 於呼叫處之 describe 內登記掛鉤(接線集中於此, 各測試檔不各自安裝), 皆為共用函式所供;
+// before 取得清單內檔案(首次需連網下載, 其後離線)後安裝於 w-playwright 之啟動後鉤子, 使其後任何經 w-playwright 啟動之瀏覽器
 // (src 之 wpw.launchChromium()、測試內直接之 wpw.launchChromium()、setBrowserTypeForTest 替身內經 next() 取得者)於回傳給呼叫端之前皆已掛本地路由, 各處不必自行包路由;
-// after 還原(只移除自己這一份); guard 為真時(預設)每案前後夾 violationMark/assertNoViolation, 自標記起有清單外之外部請求即失敗
+// after 還原; opt.guard 預設為真: 每案前後夾違規標記, 自標記起有清單外之外部請求即失敗
 function useCdnLocal(opt) {
-    let guard = !(opt && opt.guard === false)
-    let restore = null
-    let mark = null
-    before(async function() {
-        this.timeout(cdn.hookTimeoutMs) // 取得點之時限對齊下載預算, 不沿用 mocha 全域之 180 秒(其內不啟動瀏覽器, 啟動時限另計)
-        await cdn.ensure()
-        restore = wpw.onBrowserCreated((t) => cdn.routeBrowser(t))
-    })
-    after(function() {
-        if (restore) {
-            restore()
-            restore = null
-        }
-    })
-    if (guard) {
-        beforeEach(function() {
-            mark = cdn.violationMark()
-        })
-        afterEach(function() {
-            cdn.assertNoViolation(mark)
-        })
-    }
+    cdn.useMocha({ ...opt, install: () => cdn.install({ wpw }) })
 }
 
 export { cdn, useCdnLocal, markCdn, assertAllFromLocal, FP_ROOTS, FP_MANIFEST }

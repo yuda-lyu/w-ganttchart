@@ -127,8 +127,8 @@ describe('測試不連外部 CDN(清單與接線)', function() {
     })
 
     // 規格: 盤點——①每個含瀏覽器測試之檔之每個 describe 皆登記 useCdnLocal()(其 before 掛啟動後鉤子, 否則該 describe 之瀏覽器漏接, 斷網時才紅);
-    //   ②鉤子之註冊與路由之接線集中於 cdnLocal.mjs: 其餘檔不得各自註冊 onBrowserCreated、不得自行 routeBrowser／routeLaunch, 亦不得殘留舊接線(nextRouted、routedLaunch);
-    //   ③cdnLocal.mjs 之 useCdnLocal 恰註冊一個鉤子並呼叫還原函數, 且不再以 setBrowserTypeForTest 設基底替身
+    //   ②鉤子之註冊與路由之接線集中於 cdnLocal.mjs: 其餘檔不得各自 cdn.install、註冊 onBrowserCreated、不得自行 routeBrowser／routeLaunch, 亦不得殘留舊接線(nextRouted、routedLaunch);
+    //   ③cdnLocal.mjs 之 useCdnLocal 以共用函式之 useMocha 與 install 各一次接線, 不自寫鉤子之註冊, 且不以 setBrowserTypeForTest 設基底替身
     // 「鉤子實際生效」「after 確實還原」不以文字掃描判定, 由 probeHook 之動態案(本 describe 之首案與末列 describe)判定
     // 站點全集見規則帳本 R-GANTT-CDN-02; 本案以讀檔掃描 test/ 與 test/tools/
     it('盤點: 測試檔皆登記 useCdnLocal, 鉤子之註冊集中於 cdnLocal.mjs 且無舊接線殘留', function() {
@@ -151,7 +151,7 @@ describe('測試不連外部 CDN(清單與接線)', function() {
             assert.ok(nUse >= nDescribe, `${path.basename(fp)} 有 ${nDescribe} 個 describe, 但只登記 ${nUse} 次 useCdnLocal()`)
         })
         let hits = []
-        let FORBID = /\b(onBrowserCreated|routeBrowser|routeLaunch|nextRouted|routedLaunch)\b/
+        let FORBID = /\b(onBrowserCreated|routeBrowser|routeLaunch|nextRouted|routedLaunch|cdn\.install|useMocha)\b/
         list.forEach((fp) => {
             let name = path.basename(fp)
             if (name === 'cdnLocal.mjs' || name === self) {
@@ -166,12 +166,13 @@ describe('測試不連外部 CDN(清單與接線)', function() {
         })
         // 非空轉: 自設替身之兩處(withPageHook、接線測試)須被掃到(其替身內之 next() 取得之瀏覽器由鉤子掛路由, 與鉤子正交)
         assert.ok(hits.includes('lib.mjs') && hits.includes('unit-wganttchart-wpw.test.mjs'), `應掃到既有替身之檔: ${hits}`)
-        // cdnLocal.mjs: 恰一個鉤子註冊、有還原呼叫、不設基底替身
+        // cdnLocal.mjs: 恰一處安裝(還原由 useMocha 之 after 執行, 由末列 describe 之動態案判定)、不自寫鉤子、不設基底替身
         let fpCdn = path.join(dirTools, 'cdnLocal.mjs')
         assert.ok(list.includes(fpCdn), '應掃到 cdnLocal.mjs')
         let sc = codeOf(fpCdn)
-        assert.strictEqual((sc.match(/\bwpw\.onBrowserCreated\(/g) || []).length, 1, 'cdnLocal.mjs 應恰註冊一個啟動後鉤子')
-        assert.ok(/\brestore\(\)/.test(sc), 'cdnLocal.mjs 應呼叫鉤子之還原函數')
+        assert.strictEqual((sc.match(/\bcdn\.install\(/g) || []).length, 1, 'cdnLocal.mjs 應恰一處安裝啟動後鉤子')
+        assert.strictEqual((sc.match(/\bcdn\.useMocha\(/g) || []).length, 1, 'cdnLocal.mjs 應以共用函式登記 mocha 掛鉤')
+        assert.ok(!/\b(onBrowserCreated|routeBrowser)\b/.test(sc), 'cdnLocal.mjs 不得自寫啟動後鉤子之註冊')
         assert.ok(!/\bsetBrowserTypeForTest\(/.test(sc), 'cdnLocal.mjs 不得再以 setBrowserTypeForTest 設基底替身')
         assert.ok(!/\bnext\s*\(/.test(sc), 'cdnLocal.mjs 不得再有 next() 啟動')
     })

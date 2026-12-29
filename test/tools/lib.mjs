@@ -5,8 +5,9 @@ import { fileURLToPath } from 'url'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 import wpw from 'w-playwright'
+import { cdn } from './cdnLocal.mjs'
 
-// 測試共用層: 像素比對(反鋸齒容差, 補強層)與網頁掛鉤(模擬載入失敗)
+// 測試共用層: 像素比對(反鋸齒容差, 補強層)、網頁掛鉤(模擬載入失敗)與假瀏覽器
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))
 const DIR_PICS = path.resolve(__dir, '../pics')
@@ -71,4 +72,66 @@ async function withPageHook(hook, fn, pageOpts) {
     }
 }
 
-export { isPng, assertBaseline, withPageHook }
+// withFakeBrowser: 執行 fn 期間, 被測函式啟動時得到 fake(不開真瀏覽器, 無請求); 結束(含拋錯)即還原, 回傳 { launched, ret }
+// 須於已登記 useCdnLocal() 之 describe 內呼叫: 其間暫停 CDN 接線(接線只認真瀏覽器, 遇假物件即拋錯)
+async function withFakeBrowser(fake, fn) {
+    let launched = 0
+    let ret = await cdn.suspendInstall(async () => {
+        let restore = wpw.setBrowserTypeForTest({
+            launch: async () => {
+                launched++
+                return fake
+            },
+        })
+        try {
+            return await fn()
+        }
+        finally {
+            restore()
+        }
+    })
+    return { launched, ret }
+}
+
+// makeFake: 被測函式所用之最小假瀏覽器, 記錄送入頁面之 HTML(html)、呼叫次序(calls); 比真瀏覽器少了繪圖、請求與行程, 該三者由真瀏覽器之案驗證
+// opt.height: 量得之圖高(未計倍率); opt.failWith: 設定頁面內容時拋出之錯誤; opt.close、opt.connected、opt.pid: 關閉之行為、是否仍連線、主行程 pid
+const FAKE_PNG = Buffer.from('fake-png')
+function makeFake(opt = {}) {
+    let st = { html: '', calls: [] }
+    let page = {
+        on() {},
+        setContent: async (html) => {
+            st.html = html
+            if (opt.failWith) {
+                throw opt.failWith
+            }
+        },
+        evaluate: async () => {},
+        locator: () => ({
+            first: () => ({ waitFor: async () => {} }),
+            boundingBox: async () => ({ x: 0, y: 0, width: 1260, height: opt.height || 249 }),
+            screenshot: async () => {
+                st.calls.push('screenshot')
+                return FAKE_PNG
+            },
+        }),
+    }
+    st.browser = {
+        newBrowserCDPSession: async () => {
+            st.calls.push('pid')
+            return { send: async () => ({ processInfo: [{ type: 'GPU', id: 1 }, { type: 'browser', id: opt.pid }] }) }
+        },
+        newPage: async () => {
+            st.calls.push('newPage')
+            return page
+        },
+        close: async () => {
+            st.calls.push('close')
+            return opt.close && opt.close()
+        },
+        isConnected: () => opt.connected === true,
+    }
+    return st
+}
+
+export { isPng, assertBaseline, withPageHook, withFakeBrowser, makeFake, FAKE_PNG }
