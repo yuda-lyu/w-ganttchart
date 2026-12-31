@@ -87,7 +87,7 @@
   3. 啟動失敗(含受管瀏覽器未安裝)由 w-playwright 之固定詞彙錯誤(帶 `code`)reject,本套件不攔截、不改寫;不使用 `autoInstall`(預設關,不隱含網路下載),取得受管瀏覽器之方式寫於 README(`wpw.ensureChromium()`,不寫 `npx playwright install`).README **不寫死 Playwright 與瀏覽器之版號**(寫「依已安裝之 w-playwright」);不能下載瀏覽器之機器以 `PLAYWRIGHT_BROWSERS_PATH` 指向放置 `chromium_headless_shell-<版號>` 之**上一層資料夾**(2026-12-30 實跑: 指向上一層可產圖,指向版本資料夾本身為 `E_BROWSER_MISSING`).
   4. 測試模擬頁面事件一律經 `wpw.setBrowserTypeForTest`(`test/tools/lib.mjs` 之 `withPageHook`),不替換 `chromium` 物件.
   5. 接線測試斷言替身確被呼叫、選項無 `channel`／`executablePath`／有頭、命令列恰一個 `--disable-features` 且為 `args` 最後一個元素並含 `AutofillAiWalletPrivatePasses`;替身發現選項要求系統瀏覽器或有頭時不真啟動(以拋錯代替).
-  6. **關閉瀏覽器一律經 `src/closeBrowser.mjs` 之 `closeBrowser(browser, pid)`,失敗或逾時不改變該次結果**: 關閉之上限 10 秒(wsemi `pmTimeout`);失敗或逾時而瀏覽器仍連線者,以 wsemi `execProcessKillPid`(上限 5 秒)結束其主行程;已斷線者其行程已結束,pid 可能已配給他人,不結束;本函數不拋錯,成功之圖照常回傳,失敗者仍為原錯誤.pid 於啟動後、開頁前以 CDP `SystemInfo.getProcessInfo` 取得(上限 5 秒,取不到為 `null`,不影響產圖).上限與作法同 w-html2png.
+  6. **關閉瀏覽器一律經 `src/closeBrowser.mjs` 之 `closeBrowser(browser, pid)`,失敗或逾時不改變該次結果**: 關閉之上限 10 秒(wsemi `pmTimeout`);失敗或逾時而瀏覽器仍連線者,以 wsemi `execProcessKillPid`(上限 5 秒)結束其主行程,兩段依序進行,故合計至多約 15 秒(README 須寫明兩段,不得只寫 10 秒);已斷線者其行程已結束,pid 可能已配給他人,不結束;本函數不拋錯,成功之圖照常回傳,失敗者仍為原錯誤.pid 於啟動後、開頁前以 CDP `SystemInfo.getProcessInfo` 取得(上限 5 秒,取不到為 `null`,不影響產圖).上限與作法同 w-html2png.
 - 站點全集: 啟動點 1(`src/WGanttchart.mjs`);關閉點 1(同檔之 `finally`);測試端啟動 2(`test/unit-wganttchart.test.mjs` 之 `withGantt` 經 `wpw.launchChromium()`;`test/tools/lib.mjs` 之 `withPageHook` 經 `setBrowserTypeForTest` 之替身內 `next()`〔回傳後由 `useCdnLocal()` 之啟動後鉤子掛 CDN 本地路由,R-GANTT-CDN-02〕);皆為 headless shell.
 - 盤點指令(命中須為 0;先以 w-playwright 之 `src/_pw.mjs` 確認指令有效):
 

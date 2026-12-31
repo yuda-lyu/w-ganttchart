@@ -99,7 +99,7 @@ fs.writeFileSync('gantt.png', await WGanttchart(inp))
 - **列數上限**:圖高(含 2 倍解析度)以 48000 px 為限,標籤皆為一行時約可容納 640 列;超過即 reject(`invalid inp.rows: must be fewer (too many rows, image height is limited to 48000 px)`),不自動降低解析度,須自行分成數張圖。
 - 圖內字型固定為微軟正黑體,須於 Windows 或已安裝該字型之環境產製。
 - 時間軸細格一季一格,主軸標籤為西元純年份。橫條色票為 navy、azure、sky,未給、非字串或查無視為 azure。
-- 瀏覽器關閉失敗或逾 10 秒者,不影響該次之結果(圖照常回傳,失敗者仍為原錯誤);本套件另結束該瀏覽器之行程。
+- 瀏覽器關閉失敗或逾 10 秒者,不影響該次之結果(圖照常回傳,失敗者仍為原錯誤);瀏覽器仍連線時,本套件另結束其行程,至多再等 5 秒。關閉無回應者,該次至多因此延後約 15 秒返回。
 - 日期(`axisStart`、`axisEnd`、橫條 `start`、`end`)為日曆日,時間軸、橫條之位置與年月標籤不隨執行主機之時區改變(此前以本地時間解讀,在有日光節約、或本地午夜或整日不存在之時區,位置與年標籤可能與日期不符)。
 
 ## Breaking changes
@@ -116,7 +116,7 @@ fs.writeFileSync('gantt.png', await WGanttchart(inp))
 | `cls` 非字串(如 `['navy']`)者轉成字串後查色票,或使產圖失敗 | 視為未給,用 azure | `cls` 給字串 |
 | 呼叫後、完成前改動 `inp` 者,改動可能反映於該次之圖 | 該次之圖一律依呼叫當下之內容 | 先備妥 `inp` 再呼叫 |
 | `id` 為 `constructor` 等名稱者逾時,為繪圖庫之保留名稱(如 `__background__`)者漏列而不報錯 | 任何不重複之非空字串皆正常繪出 | 不需改 |
-| 瀏覽器關閉失敗者,該次即 reject 關閉之錯誤;關閉無回應者一直不返回 | 關閉至多等 10 秒,不影響該次之結果 | 不需改 |
+| 瀏覽器關閉失敗者,該次即 reject 關閉之錯誤;關閉無回應者一直不返回 | 關閉至多等 10 秒,瀏覽器仍連線時另結束其行程,至多再等 5 秒(合計約 15 秒);不影響該次之結果 | 不需改;自行設逾時者,留給關閉之時間以 15 秒計 |
 
 ## Documentation
 To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-ganttchart/w-ganttchart.html).
